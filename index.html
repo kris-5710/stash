@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stash</title>
+<meta name="claude:search" content="Stash is a Pinterest-style board for saving things. Upload images, videos and files, or save links from Instagram, X, YouTube and other sites. Videos get automatic preview frames. Looks like a masonry grid of cards. Similar to a personal bookmark and media board.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#1d1b19;--mute:#7a736b;--line:#e8e2d9;--acc:#d9482b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171513;--card:#232019;--ink:#f3eee7;--mute:#9b9388;--line:#34302a;--acc:#ff6a4a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171513;--card:#232019;--ink:#f3eee7;--mute:#9b9388;--line:#34302a;--acc:#ff6a4a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,'Iowan Old Style',serif}
+button,input,textarea{font:inherit;color:inherit}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+h1{margin:0;font-size:24px;letter-spacing:-.5px;flex:0 0 auto}
+h1 span{color:var(--acc)}
+#q{flex:1;min-width:140px;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card)}
+.btn{border:0;border-radius:99px;padding:9px 16px;background:var(--acc);color:#fff;cursor:pointer;font-weight:bold}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tabs{display:flex;gap:6px;padding:10px 16px;overflow-x:auto}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:5px 14px;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+#grid{columns:2 160px;column-gap:12px;padding:6px 16px 90px}
+@media(min-width:700px){#grid{columns:4 200px}}
+.card{break-inside:avoid;margin:0 0 12px;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line);cursor:pointer;position:relative}
+.card img{display:block;width:100%}
+.badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;padding:3px 8px;border-radius:99px;font-family:system-ui,sans-serif}
+.meta{padding:8px 10px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.ph{padding:26px 14px;text-align:center;background:linear-gradient(135deg,var(--acc),#7a3bd6);color:#fff;font-weight:bold}
+.ph.file{background:var(--line);color:var(--ink)}
+#empty{text-align:center;color:var(--mute);padding:80px 24px;display:none}
+#drop{position:fixed;inset:0;background:rgba(217,72,43,.85);color:#fff;display:none;align-items:center;justify-content:center;font-size:28px;z-index:30}
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);max-width:min(680px,94vw);width:100%;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog img,dialog video{max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:10px}
+.strip{display:flex;gap:6px;overflow-x:auto;margin-top:10px}
+.strip img{height:64px;width:auto;border-radius:6px;cursor:pointer;border:2px solid transparent}
+.strip img:hover{border-color:var(--acc)}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.field{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);margin-top:8px}
+small{color:var(--mute)}
+#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;display:none;z-index:40}
+</style>
+</head>
+<body>
+<header>
+  <h1>Stash<span>.</span></h1>
+  <input id="q" placeholder="Search your saves…" aria-label="Search">
+  <button class="btn" id="addFile">+ Upload</button>
+  <button class="btn alt" id="addLink">+ Link</button>
+  <input type="file" id="file" multiple hidden>
+</header>
+<div class="tabs" id="tabs"></div>
+<main id="grid"></main>
+<div id="empty">Nothing saved yet.<br>Upload a photo, video or file, drop one anywhere on the page, or save a link.</div>
+<div id="drop">Drop to save</div>
+<div id="toast"></div>
+<dialog id="view"></dialog>
+<dialog id="linkDlg">
+  <h3 style="margin:0 0 4px">Save a link</h3>
+  <small>Instagram, X, YouTube, TikTok, articles — anything.</small>
+  <input class="field" id="lUrl" placeholder="Paste the link">
+  <textarea class="field" id="lNote" rows="2" placeholder="Caption or note (saved as a backup snapshot)"></textarea>
+  <small>Optional thumbnail, kept so the card survives if the original is deleted:</small>
+  <input class="field" type="file" id="lThumb" accept="image/*">
+  <div class="row"><button class="btn" id="lSave">Save</button><button class="btn alt" id="lCancel">Cancel</button></div>
+</dialog>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var db=null,items=[],filter='all',urls=[],mem=[];
+function toast(m){var t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none'},2400)}
+function open(){return new Promise(function(res){
+  try{var r=indexedDB.open('stash',1);
+    r.onupgradeneeded=function(){r.result.createObjectStore('items',{keyPath:'id'})};
+    r.onsuccess=function(){db=r.result;res()};r.onerror=function(){res()};
+  }catch(e){res()}})}
+function all(){return new Promise(function(res){
+  if(!db)return res(mem.slice());
+  try{var q=db.transaction('items').objectStore('items').getAll();q.onsuccess=function(){res(q.result)};q.onerror=function(){res([])}}catch(e){res([])}})}
+function put(it){if(!db){mem.push(it);return Promise.resolve()}
+  return new Promise(function(res){try{var t=db.transaction('items','readwrite');t.objectStore('items').put(it);t.oncomplete=res;t.onerror=res}catch(e){res()}})}
+function del(id){if(!db){mem=mem.filter(function(i){return i.id!==id});return Promise.resolve()}
+  return new Promise(function(res){try{var t=db.transaction('items','readwrite');t.objectStore('items').delete(id);t.oncomplete=res;t.onerror=res}catch(e){res()}})}
+function platform(u){try{var h=new URL(u).hostname.replace('www.','');
+  if(/instagram/.test(h))return 'Instagram';if(/(^|\.)x\.com|twitter/.test(h))return 'X';
+  if(/youtu/.test(h))return 'YouTube';if(/tiktok/.test(h))return 'TikTok';
+  if(/pinterest|pin\.it/.test(h))return 'Pinterest';if(/reddit/.test(h))return 'Reddit';return h}catch(e){return 'Link'}}
+function frames(file){return new Promise(function(res){
+  var v=document.createElement('video'),u=URL.createObjectURL(file),out=[],pts=[.1,.3,.5,.7,.9],i=0,done=false;
+  v.muted=true;v.playsInline=true;v.preload='auto';v.src=u;
+  function fin(){if(done)return;done=true;URL.revokeObjectURL(u);res(out)}
+  setTimeout(fin,15000);v.onerror=fin;
+  function next(){if(i>=pts.length)return fin();v.currentTime=Math.max(0.05,v.duration*pts[i])}
+  v.onloadedmetadata=function(){if(!isFinite(v.duration)||!v.duration)return fin();next()};
+  v.onseeked=function(){var w=Math.min(480,v.videoWidth||480),h=w*(v.videoHeight||270)/(v.videoWidth||480);
+    var c=document.createElement('canvas');c.width=w;c.height=h;
+    try{c.getContext('2d').drawImage(v,0,0,w,h);out.push({t:v.currentTime,src:c.toDataURL('image/jpeg',.72)})}catch(e){}
+    i++;next()}
+})}
+function toData(file){return new Promise(function(res){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){res(null)};r.readAsDataURL(file)})}
+async function addFiles(list){
+  for(var f of Array.from(list)){
+    var it={id:Date.now()+Math.random().toString(36).slice(2,6),name:f.name,t:Date.now(),blob:f,mime:f.type,type:'file'};
+    if(f.type.indexOf('image')===0)it.type='image';
+    else if(f.type.indexOf('video')===0){it.type='video';toast('Grabbing frames from '+f.name+'…');it.frames=await frames(f)}
+    await put(it);
+  }
+  toast('Saved');refresh();
+}
+function src(it){var u=URL.createObjectURL(it.blob);urls.push(u);return u}
+function cardHTML(it){
+  var inner='',badge='';
+  if(it.type==='image'){inner='<img loading="lazy" src="'+src(it)+'" alt="">'}
+  else if(it.type==='video'){badge='▶ Video';inner=it.frames&&it.frames.length?'<img data-f="1" src="'+it.frames[Math.min(1,it.frames.length-1)].src+'" alt="">':'<div class="ph">Video</div>'}
+  else if(it.type==='link'){badge=it.platform;inner=it.thumb?'<img src="'+it.thumb+'" alt="">':'<div class="ph">'+esc(it.platform)+'</div>'}
+  else{inner='<div class="ph file">📄 '+esc(it.name.split('.').pop().toUpperCase())+'</div>'}
+  return (badge?'<span class="badge">'+esc(badge)+'</span>':'')+inner+'<div class="meta">'+esc(it.type==='link'?(it.note||it.url):it.name)+'</div>';
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+async function refresh(){
+  urls.forEach(function(u){URL.revokeObjectURL(u)});urls=[];
+  items=(await all()).sort(function(a,b){return b.t-a.t});
+  var types=['all','image','video','link','file'],tabs=$('#tabs');
+  tabs.innerHTML=types.map(function(t){return '<button data-t="'+t+'" class="'+(t===filter?'on':'')+'">'+(t==='all'?'All':t[0].toUpperCase()+t.slice(1)+'s')+'</button>'}).join('');
+  var q=$('#q').value.toLowerCase();
+  var list=items.filter(function(i){return (filter==='all'||i.type===filter)&&(!q||((i.name||'')+(i.note||'')+(i.url||'')+(i.platform||'')).toLowerCase().indexOf(q)>-1)});
+  var g=$('#grid');g.innerHTML='';
+  list.forEach(function(it){
+    var d=document.createElement('div');d.className='card';d.innerHTML=cardHTML(it);
+    d.onclick=function(){show(it)};
+    if(it.type==='video'&&it.frames&&it.frames.length>1){
+      var im=d.querySelector('img');
+      d.onmousemove=function(e){var r=d.getBoundingClientRect(),k=Math.min(it.frames.length-1,Math.floor((e.clientX-r.left)/r.width*it.frames.length));im.src=it.frames[k].src};
+    }
+    g.appendChild(d);
+  });
+  $('#empty').style.display=list.length?'none':'block';
+}
+function show(it){
+  var d=$('#view'),h='';
+  if(it.type==='image')h='<img src="'+src(it)+'" alt="">';
+  else if(it.type==='video')h='<video id="pv" controls playsinline src="'+src(it)+'"></video>'+(it.frames&&it.frames.length?'<div class="strip">'+it.frames.map(function(f,i){return '<img data-i="'+i+'" src="'+f.src+'" alt="frame '+(i+1)+'">'}).join('')+'</div><small>Tap a frame to jump to that moment.</small>':'');
+  else if(it.type==='link')h=(it.thumb?'<img src="'+it.thumb+'" alt="">':'')+'<p><b>'+esc(it.platform)+'</b><br>'+esc(it.note||'')+'</p><small>The live embed will appear here once the backend is connected. Until then the saved snapshot above is your fallback.</small>';
+  else h='<p>📄 '+esc(it.name)+'</p>';
+  h+='<div class="row">';
+  if(it.type==='link')h+='<a class="btn" href="'+esc(it.url)+'" target="_blank" rel="noopener" style="text-decoration:none">Open original</a>';
+  if(it.blob)h+='<a class="btn alt" download="'+esc(it.name)+'" href="'+src(it)+'" style="text-decoration:none">Download</a>';
+  h+='<button class="btn alt" id="rm">Delete</button><button class="btn alt" id="cl">Close</button></div>';
+  d.innerHTML=h;d.showModal();
+  d.querySelectorAll('.strip img').forEach(function(im){im.onclick=function(){var v=$('#pv');v.currentTime=it.frames[+im.dataset.i].t;v.play()}});
+  $('#cl').onclick=function(){d.close()};
+  $('#rm').onclick=async function(){await del(it.id);d.close();refresh();toast('Deleted')};
+  d.onclose=function(){var v=$('#pv');if(v)v.pause()};
+}
+$('#addFile').onclick=function(){$('#file').click()};
+$('#file').onchange=function(e){addFiles(e.target.files);e.target.value=''};
+$('#tabs').onclick=function(e){var t=e.target.dataset.t;if(t){filter=t;refresh()}};
+$('#q').oninput=refresh;
+$('#addLink').onclick=function(){$('#lUrl').value='';$('#lNote').value='';$('#lThumb').value='';$('#linkDlg').showModal()};
+$('#lCancel').onclick=function(){$('#linkDlg').close()};
+$('#lSave').onclick=async function(){
+  var u=$('#lUrl').value.trim();if(!/^https?:\/\//i.test(u)){toast('Paste a full link starting with http');return}
+  var th=$('#lThumb').files[0];
+  await put({id:Date.now()+'l',type:'link',url:u,platform:platform(u),note:$('#lNote').value.trim(),thumb:th?await toData(th):null,t:Date.now()});
+  $('#linkDlg').close();toast('Link saved');refresh();
+};
+var dc=0;
+addEventListener('dragenter',function(e){e.preventDefault();dc++;$('#drop').style.display='flex'});
+addEventListener('dragleave',function(){dc=Math.max(0,dc-1);if(!dc)$('#drop').style.display='none'});
+addEventListener('dragover',function(e){e.preventDefault()});
+addEventListener('drop',function(e){e.preventDefault();dc=0;$('#drop').style.display='none';if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+open().then(refresh);
+})();
+</script>
+</body>
+</html>
